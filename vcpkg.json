@@ -3,7 +3,13 @@
   "version-string": "0.1.0",
   "description": "Clean-room recompilation of Escape Velocity Nova",
   "dependencies": [
-    "sdl3",
+    {
+      "name": "sdl3",
+      "features": [
+        "pipewire",
+        "pulseaudio"
+      ]
+    },
     {
       "name": "sdl3-ttf",
       "features": [
@@ -13,5 +19,5 @@
     "catch2",
     "fmt"
   ],
-  "builtin-baseline": "432d982fb917e1d9b032197b01572b83bcb02a75"
+  "builtin-baseline": "ed403b337098c6dab8fbdf4dfdba9ec89612eb27"
 }
