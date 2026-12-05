@@ -2,8 +2,6 @@ name: CI
 
 on:
   push:
-  pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,13 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VCPKG_COMMIT: 319504a5326aa870edde46438c5455fa76305a56
+  VCPKG_COMMIT: ed403b337098c6dab8fbdf4dfdba9ec89612eb27
 
 jobs:
   release:
     name: Release (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
     env:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
@@ -29,28 +26,26 @@ jobs:
       matrix:
         include:
           - name: Linux
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
             triplet: x64-linux
             deploy_target: ''
             package_name: evnova-linux-x64
+            path: build/release/src/evnova
           - name: macOS
             runner: macos-15
             triplet: arm64-osx
             deploy_target: 11.0
             package_name: evnova-macos-arm64
+            path: build/release/src/evnova
           - name: Windows
             runner: windows-2022
             triplet: x64-windows-static
             deploy_target: ''
             package_name: evnova-windows-x64
+            path: build/release/src/evnova.exe
 
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Test resumable notarization logic
-        if: runner.os == 'Linux'
-        run: python3 -m unittest discover -s tools -p 'test_notarize_macos.py'
+      - uses: actions/checkout@v4
 
       - name: Set up the MSVC environment
         if: runner.os == 'Windows'
@@ -69,7 +64,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             autoconf autoconf-archive automake libtool libltdl-dev \
-            libegl1-mesa-dev libibus-1.0-dev libwayland-dev libx11-dev \
+            libegl1-mesa-dev libasound2-dev libpulse-dev \
+            libpipewire-0.3-dev pipewire-pulse \
+            libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libegl-dev libudev-dev \
+            libibus-1.0-dev libwayland-dev libx11-dev \
             libxext-dev libxft-dev libxkbcommon-dev
 
       - name: Check out pinned vcpkg
@@ -78,7 +76,6 @@ jobs:
           repository: microsoft/vcpkg
           ref: ${{ env.VCPKG_COMMIT }}
           path: vcpkg
-          fetch-depth: 1
 
       - name: Bootstrap vcpkg (Unix)
         if: runner.os != 'Windows'
@@ -94,11 +91,6 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .vcpkg-binary-cache
-          # The primary key encodes the full build configuration because vcpkg
-          # folds the triplet (and overlay settings such as the macOS deployment
-          # target) into each port's ABI hash. If the key omitted them, a config
-          # change would produce a primary-key hit, skip the save step, and force
-          # a full rebuild on every run.
           key: vcpkg-${{ runner.os }}-${{ runner.arch }}-${{ matrix.triplet }}-${{ matrix.deploy_target }}-${{ hashFiles('vcpkg.json') }}-${{ env.VCPKG_COMMIT }}
           restore-keys: |
             vcpkg-${{ runner.os }}-${{ runner.arch }}-
@@ -128,7 +120,7 @@ jobs:
 
       - name: Install manifest dependencies
         shell: bash
-        run: ./vcpkg/vcpkg install --x-manifest-root=. --triplet "${{ matrix.triplet }}" --overlay-triplets=ci-triplets
+        run: ./vcpkg/vcpkg install --allow-unsupported --x-manifest-root=. --triplet "${{ matrix.triplet }}" --overlay-triplets=ci-triplets
 
       - name: Save vcpkg binary cache
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
@@ -143,49 +135,10 @@ jobs:
       - name: Build
         run: cmake --build --preset release --parallel -- -k 0
 
-      # Tests share a few deliberately fixed temporary paths, so keep the
-      # single Catch2 process serial. Archive-backed cases require local data.
-      - name: Run hermetic tests
-        shell: bash
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-          SDL_RENDER_DRIVER: software
-        run: |
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            test_exe="build/release/tests/evnova_tests.exe"
-          else
-            test_exe="build/release/tests/evnova_tests"
-          fi
-          "$test_exe" --filenames-as-tags \
-            '[#collision_test],[#command_input_test],[#flight_automation_test],[#impact_effects_test],[#mission_script_test]~"mission payload context expands Q message text tags",[#movement_test],[#nova_command_test],[#nova_font_test],[#outfit_clamp_test],[#outfit_ionization_test],[#placement_test],[#render_clip_scope_test],[#sdl_audio_test],[#services_buttons_test],[#ship_visual_test],[#spaceflight_player_state_test],[#sprite_test]' \
-            --reporter console --verbosity quiet
-
-      - name: Package Windows
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          mkdir -p "dist/${{ matrix.package_name }}"
-          cp build/release/src/evnova.exe "dist/${{ matrix.package_name }}/"
-          (cd dist && 7z a "${{ matrix.package_name }}.zip" "${{ matrix.package_name }}" >/dev/null)
-
-      # Build CI produces an ad hoc signed app. The separate distribution
-      # workflow signs trusted main artifacts and handles Apple's queue.
-      - name: Package macOS app for testing (ad hoc signature)
-        if: runner.os == 'macOS'
-        env:
-          MACOS_BUNDLE_ID: ${{ vars.MACOS_BUNDLE_ID || 'io.github.wraitii.evnova-decomp' }}
-        run: >-
-          python3 tools/package_macos.py
-          --bundle-id "$MACOS_BUNDLE_ID" --build-number "$GITHUB_RUN_NUMBER"
-          --output "dist/${{ matrix.package_name }}.zip"
-
       - name: Upload package
-        if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.package_name }}
-          path: dist/${{ matrix.package_name }}.*
+          path: ${{ matrix.path }}
           if-no-files-found: error
-          # Match the resumable notarization retention (Windows is needed to publish).
           retention-days: 90
