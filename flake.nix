@@ -18,6 +18,7 @@
         system:
         let
           pkgs = import nixpkgs { inherit system; };
+          vcpkgRoot = "${pkgs.vcpkg}/share/vcpkg";
         in
         {
           default = pkgs.mkShell {
@@ -42,7 +43,7 @@
               vcpkg
               wayland
             ];
-            VCPKG_ROOT = ${pkgs.vcpkg}/share/vcpkg";
+            VCPKG_ROOT = vcpkgRoot;
             shellHook = ''
               if [ -f vcpkg.json ] && ! grep -q '"builtin-baseline"' vcpkg.json; then
                 vcpkg x-update-baseline --add-initial-baseline || exit 1
