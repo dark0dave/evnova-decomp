@@ -738,6 +738,34 @@ NovaTargeting_FindNearestAvailableTravelStellar(const GameState &state) {
   return best;
 }
 
+bool NovaTargeting_SelectPlayerStellarTargetByNumber(
+    GameState &state, int number) {
+  const auto *cur = state.scenario.System(
+      static_cast<std::int16_t>(state.player.current_system_id + 0x80));
+  if (!cur) {
+    return false;
+  }
+  if (number < 1 ||
+      number > static_cast<int>(cur->nav_defs.size())) {
+    return false;
+  }
+
+  const auto index = static_cast<std::size_t>(number - 1);
+  const std::int16_t stellar_id = cur->nav_defs[index];
+  if (stellar_id < 0x80) {
+    return false;
+  }
+
+  const Stellar *stellar = state.scenario.Stellar(stellar_id);
+  if (stellar == nullptr ||
+      !NovaTargeting_StellarTargetsSpriteSetActive(*stellar)) {
+    return false;
+  }
+
+  state.player.ai_secondary_target_slot = stellar_id;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Stellar-target cycling. The original has no per-stellar cycle command (its
 // cycle-travel-target command rotates adjacent *systems*); this clean-room
