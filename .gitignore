@@ -32,3 +32,6 @@ pi-session-*.html
 
 # Local secrets
 .env
+.envrc
+# direnv
+.direnv/

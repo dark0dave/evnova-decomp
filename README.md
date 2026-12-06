@@ -36,7 +36,7 @@ The game asks for the Community Edition .exe when starting so it can locate the 
 - `EV Nova/` relative to the working directory,
 - `../../../EV Nova` relative to the working directory (for tests).
 
-User files are stored at `SDL_GetPrefPath("Ambrosia Software", "EV Nova")`: on macOS `~/Library/Application Support/Ambrosia Software/EV Nova/`.
+User files are stored at `SDL_GetPrefPath("Ambrosia Software", "EV Nova")`: on macOS `~/Library/Application Support/Ambrosia Software/EV Nova/`, and on linux `~/.local/share/Ambrosia\ Software/EV\ Nova`.
 
 ### Plug-ins
 

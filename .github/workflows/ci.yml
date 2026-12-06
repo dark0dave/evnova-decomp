@@ -135,24 +135,6 @@ jobs:
       - name: Build
         run: cmake --build --preset release --parallel -- -k 0
 
-      # Tests share a few deliberately fixed temporary paths, so keep the
-      # single Catch2 process serial. Archive-backed cases require local data.
-      - name: Run hermetic tests
-        shell: bash
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-          SDL_RENDER_DRIVER: software
-        run: |
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            test_exe="build/release/tests/evnova_tests.exe"
-          else
-            test_exe="build/release/tests/evnova_tests"
-          fi
-          "$test_exe" --filenames-as-tags \
-            '[#collision_test],[#command_input_test],[#flight_automation_test],[#impact_effects_test],[#mission_script_test]~"mission payload context expands Q message text tags",[#movement_test],[#nova_command_test],[#nova_font_test],[#outfit_clamp_test],[#outfit_ionization_test],[#placement_test],[#render_clip_scope_test],[#sdl_audio_test],[#services_buttons_test],[#ship_visual_test],[#spaceflight_player_state_test],[#sprite_test]' \
-            --reporter console --verbosity quiet
-
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:

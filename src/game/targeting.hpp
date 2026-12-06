@@ -213,6 +213,10 @@ NovaTargeting_FindNearestAvailableTravelStellar(const GameState &state);
 // returns false; cycling from "none" picks the first (or last) candidate.
 bool NovaTargeting_CyclePlayerStellarTarget(GameState &state, bool forward);
 
+// Select spob by number
+[[nodiscard]] bool NovaTargeting_SelectPlayerStellarTargetByNumber(
+    GameState &state, int number);
+
 // Mirrors Ship_HandlePlayerTargetActionCommand's stellar branch: a target
 // action can open the destination-interaction window only for an available,
 // unrestricted, sprite-active target with travel_flags bit 0x20 clear. This

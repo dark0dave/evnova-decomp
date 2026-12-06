@@ -1904,6 +1904,14 @@ void NovaFrame_SpaceflightLoop(SdlPlatform &platform,
                             platform.IsOriginalKeyCodeHeld(0x36);
     const bool arm_modifier_held = platform.IsOriginalKeyCodeHeld(0x38) ||
                                    platform.IsOriginalKeyCodeHeld(0x6f);
+    for (int number = SDL_SCANCODE_1; number < SDL_SCANCODE_9; ++number) {
+      if(platform.IsOriginalKeyCodeHeld(number)) {
+        if(NovaTargeting_SelectPlayerStellarTargetByNumber(
+            state, number)) {
+            state.travel_reticle_pulse = 256.0F;
+        }
+      }
+    }
     // Ship_HandlePlayerShipControl reads every action through
     // g_player_key_bindings. PollFlightInput owns the SDL event pump and the
     // clean-room fixed keys (Tab/Ctrl); fill every original binding-table
